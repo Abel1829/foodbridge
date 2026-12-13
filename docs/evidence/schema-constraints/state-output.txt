@@ -1,0 +1,61 @@
+-- Evidence: what did Flyway build?
+\echo === Applied migrations ===
+=== Applied migrations ===
+SELECT installed_rank, version, description, success FROM flyway_schema_history;
+ installed_rank | version |   description   | success 
+----------------+---------+-----------------+---------
+              1 | 1       | init            | t
+              2 | 2       | seed categories | t
+(2 rows)
+
+\echo === Tables ===
+=== Tables ===
+\dt
+                    List of relations
+ Schema |         Name          | Type  |      Owner      
+--------+-----------------------+-------+-----------------
+ public | donation_requests     | table | foodbridge_user
+ public | flyway_schema_history | table | foodbridge_user
+ public | food_categories       | table | foodbridge_user
+ public | food_donations        | table | foodbridge_user
+ public | users                 | table | foodbridge_user
+(5 rows)
+
+\echo === Seed categories ===
+=== Seed categories ===
+SELECT id, name FROM food_categories;
+ id |         name         
+----+----------------------
+  1 | Bakery
+  2 | Prepared meals
+  3 | Fruit and vegetables
+  4 | Dairy and eggs
+  5 | Packaged goods
+  6 | Other
+(6 rows)
+
+\echo === donation_requests: columns, indexes, constraints ===
+=== donation_requests: columns, indexes, constraints ===
+\d donation_requests
+                               Table "public.donation_requests"
+    Column    |           Type           | Collation | Nullable |           Default            
+--------------+--------------------------+-----------+----------+------------------------------
+ id           | bigint                   |           | not null | generated always as identity
+ donation_id  | bigint                   |           | not null | 
+ receiver_id  | bigint                   |           | not null | 
+ message      | text                     |           |          | 
+ status       | character varying(20)    |           | not null | 'PENDING'::character varying
+ requested_at | timestamp with time zone |           | not null | now()
+ updated_at   | timestamp with time zone |           | not null | now()
+Indexes:
+    "donation_requests_pkey" PRIMARY KEY, btree (id)
+    "ix_requests_donation" btree (donation_id)
+    "ix_requests_receiver" btree (receiver_id)
+    "one_approval_per_donation" UNIQUE, btree (donation_id) WHERE status::text = ANY (ARRAY['APPROVED'::character varying, 'COMPLETED'::character varying]::text[])
+    "one_live_request_per_receiver" UNIQUE, btree (donation_id, receiver_id) WHERE status::text = ANY (ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'COMPLETED'::character varying]::text[])
+Check constraints:
+    "ck_requests_status" CHECK (status::text = ANY (ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying, 'CANCELLED'::character varying, 'COMPLETED'::character varying]::text[]))
+Foreign-key constraints:
+    "donation_requests_donation_id_fkey" FOREIGN KEY (donation_id) REFERENCES food_donations(id)
+    "donation_requests_receiver_id_fkey" FOREIGN KEY (receiver_id) REFERENCES users(id)
+

@@ -8,8 +8,13 @@ Fields follow the course: intent, boundary, verification, learning.
 |------|------|-------------|----------------------|----------------------|
 | 2026-12-13 | Day 1 skeleton: `docker-compose.yml`, `pom.xml`, `application.yml`, Java main class, docs | Drafted all files | Started PostgreSQL with Docker, ran the app in IntelliJ, saw `Started FoodBridgeApplication`, Flyway connected to PostgreSQL 17.12, `/actuator/health` returned `UP` | Ports changed (5432 to 5435, 8080 to 8084); the default password replaced by my own in `.env`; run configuration created by hand because IntelliJ had not imported the Maven project |
 | 2026-12-13 | Scope, claim and invariant wording | Drafted the claim, the invariant and a 10-day plan | Compared with the course slides (claim types, locker demo, rubric) | Switched the atomic boundary from a row lock to compare-and-set to match the lecture |
+| 2026-12-13 | Day 2: `V1__init.sql`, `V2__seed_categories.sql`, `docs/02-context.md`, `docs/evidence/schema-constraints/checks.sql` | Drafted all four **without being able to run SQL** (no PostgreSQL available to the AI) | Ran the app: both migrations applied. Queried `flyway_schema_history`: two rows, `success = t`. Listed tables with `\dt`: all five present. Ran the checks and compared each result with its expected one: all matched | None needed; the script ran as written |
 
-**Limit:** my check shows the skeleton runs on one machine. It does not show that another person
+**Limit (Day 2):** the checks show that PostgreSQL itself refuses invalid data, including a second approved
+request for one donation. They do not show how the application behaves under concurrent requests, and a
+direct SQL update does not set the donation to RESERVED.
+
+**Limit (Day 1):** my check shows the skeleton runs on one machine. It does not show that another person
 can run it from the README. That is tested on Day 9.
 
 ## Blockers (exact error, attempted fix, next action)
@@ -23,6 +28,8 @@ can run it from the README. That is tested on Day 9.
 | 5 | `Web server failed to start. Port 8080 was already in use.` | `tasklist /FI "PID eq 5464"` showed Apache `httpd.exe` | Set `server.port: 8084`: Tomcat started on 8084 | Use 8084 in the UI proxy on Day 8 |
 | 6 | `The term 'http://localhost:8084/actuator/health' is not recognized` | I pasted the URL into the terminal instead of a browser | Opened it in the browser and used `curl.exe`: returned `{"status":"UP"}` | None |
 | 7 | `tasklist ... ERROR: The search filter cannot be recognized` | I typed the placeholder `<the PID>` literally | Used the real PID: worked | None |
+| 8 | Day 2 migration lines (`Migrating schema ... version 1`) not visible in the screenshot; only the end of the log was captured | Log was scrolled to the bottom; the Flyway lines were further up | Queried `flyway_schema_history` instead: two rows, both `success = t` | Capture the Flyway lines or the history table as evidence |
+| 9 | `docker : invalid command \evidence` | I ran only the second half of a piped PowerShell command, so Docker received a path fragment as a command | Copied the script into the container with `docker cp` and ran `psql -a -f /tmp/checks.sql`, saving output with `Tee-Object` | Prefer short, single-purpose commands |
 
 ## Verification evidence
 
@@ -31,3 +38,6 @@ can run it from the README. That is tested on Day 9.
   `Successfully validated 0 migrations`, `Creating Schema History table`,
   `Tomcat started on port 8084`, `Started FoodBridgeApplication`.
 - `http://localhost:8084/actuator/health` returned `{"status":"UP"}`.
+- Day 2: `flyway_schema_history` shows version 1 `init` and version 2 `seed categories`, both `success = t`.
+- Day 2: `\dt` lists `users`, `food_categories`, `food_donations`, `donation_requests`, `flyway_schema_history`.
+- Day 2: `docs/evidence/schema-constraints/checks-output.txt` holds the check output (see `docs/04-evidence.md`).
