@@ -9,10 +9,10 @@ See `docs/01-claim.md`.
 
 ## Ports used on the development machine
 
-| Service    | Host port |
-|------------|-----------|
-| PostgreSQL | 5435      |
-| Backend    | 8084      |
+| Service    | Host port | Why not the default |
+|------------|-----------|---------------------|
+| PostgreSQL | 5435      | 5432 and 5434 are used by other local projects |
+| Backend    | 8084      | 8080 is used by Apache (`httpd.exe`) |
 
 If these are taken on your machine, change them in `docker-compose.yml`
 (left side of the mapping only) and `backend/src/main/resources/application.yml`.
@@ -20,7 +20,7 @@ If these are taken on your machine, change them in `docker-compose.yml`
 ## Prerequisites
 - Java 21 (Temurin tested), Docker Desktop with Compose, Git.
 - IntelliJ IDEA (bundled Maven is used; no Maven wrapper is committed).
-- Node.js is needed.
+- Node.js is needed only from Day 8 (UI).
 
 ## Run
 
@@ -66,6 +66,9 @@ Hibernate only validates it. See `docs/flyway.md`.
 | File | Content |
 |------|---------|
 | `docs/01-claim.md` | Claim, boundary, limits |
+| `docs/02-context.md` | Actors, flow, boundary, constraints, assumptions |
+| `docs/04-evidence.md` | What was run, what was observed, and the limits |
+| `docs/evidence/` | Raw evidence by topic, each folder with a README to re-run it |
 | `docs/flyway.md` | How database migrations work in this project |
 | `docs/decisions.md` | Decisions and reasons |
 | `docs/ai-log.md` | AI use and blockers |
@@ -75,4 +78,6 @@ Hibernate only validates it. See `docs/flyway.md`.
   Backend starts, connects to PostgreSQL 17, Flyway runs (0 migrations),
   `/actuator/health` returns `UP`.
 - **Not yet verified on a clean clone.** Planned for Day 9.
-- Not built yet: schema (Day 2), auth, donations, requests, approval, UI.
+- Day 2: Flyway migrations `V1` (four tables, constraints, approval-backstop index) and `V2` (categories)
+  applied; schema constraint tests passed (`docs/04-evidence.md`).
+- Not built yet: auth, donations, requests, approval logic, UI.
