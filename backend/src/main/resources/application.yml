@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/${POSTGRES_DB:foodbridge_db}
+    url: jdbc:postgresql://localhost:5435/${POSTGRES_DB:foodbridge_db}
     username: ${POSTGRES_USER:foodbridge_user}
     password: ${POSTGRES_PASSWORD:change_me_locally}
   jpa:
@@ -17,4 +17,4 @@ management:
         include: health
 
 server:
-  port: 8080
+  port: 8084

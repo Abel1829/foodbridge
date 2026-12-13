@@ -5,7 +5,7 @@ exactly one request. Core claim: concurrent approvals for one donation never
 produce two approved requests.
 
 ## Prerequisites
-- Java 21, Docker with Compose. (Node.js is needed from Day 8 for the UI.)
+- Java 21, Docker with Compose.
 
 ## Run (Day 1)
 ```bash
