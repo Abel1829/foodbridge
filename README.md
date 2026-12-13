@@ -9,10 +9,10 @@ See `docs/01-claim.md`.
 
 ## Ports used on the development machine
 
-| Service    | Host port | Why not the default |
-|------------|-----------|---------------------|
-| PostgreSQL | 5435      | 5432 is used by other local projects |
-| Backend    | 8084      | 8080 is used by Apache (`httpd.exe`) |
+| Service    | Host port |
+|------------|-----------|
+| PostgreSQL | 5435      |
+| Backend    | 8084      |
 
 If these are taken on your machine, change them in `docker-compose.yml`
 (left side of the mapping only) and `backend/src/main/resources/application.yml`.
