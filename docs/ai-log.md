@@ -30,6 +30,7 @@ can run it from the README. That is tested on Day 9.
 | 7 | `tasklist ... ERROR: The search filter cannot be recognized` | I typed the placeholder `<the PID>` literally | Used the real PID: worked | None |
 | 8 | Day 2 migration lines (`Migrating schema ... version 1`) not visible in the screenshot; only the end of the log was captured | Log was scrolled to the bottom; the Flyway lines were further up | Queried `flyway_schema_history` instead: two rows, both `success = t` | Capture the Flyway lines or the history table as evidence |
 | 9 | `docker : invalid command \evidence` | I ran only the second half of a piped PowerShell command, so Docker received a path fragment as a command | Copied the script into the container with `docker cp` and ran `psql -a -f /tmp/checks.sql`, saving output with `Tee-Object` | Prefer short, single-purpose commands |
+| 10 | `git show HEAD`: `@@ -30,30 +30,6 @@` in `docs/04-evidence.md`, 24 lines deleted instead of the 3-line note I meant to remove | Edited the file in the IDE and removed more than intended; the "Also:" evidence line was among the deleted lines. I committed straight to `main`, so no review caught it | Read the commit diff, restored the file from `HEAD~1` on a branch, deleted only the re-run note, checked `git diff --stat` (about 4 lines) and merged by pull request | Check `git diff --stat` before every commit; use a branch and pull request even for small documentation changes |
 
 ## Verification evidence
 

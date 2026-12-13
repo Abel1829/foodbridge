@@ -30,6 +30,26 @@ The printed output is `docs/evidence/schema-constraints/checks-output.txt`, and 
 
 Final state: receiver A `APPROVED`, receiver B `PENDING`.
 
+Also: `flyway_schema_history` lists version 1 `init` and version 2 `seed categories`, both `success = t`;
+`\dt` lists `users`, `food_categories`, `food_donations`, `donation_requests`, `flyway_schema_history`.
+
+**What would have weakened the claim.** `second-approval-refused` succeeding. It did not.
+
+**Limits (what this does not establish).**
+- It is a direct SQL update on one connection. It says nothing about concurrent transactions or about
+  how the application behaves.
+- The donation's status stayed `AVAILABLE` after the first approval. The schema enforces "at most one
+  approved request", not "the donation is `RESERVED` when one request is approved". That second half
+  spans two tables and depends on the compare-and-set `UPDATE` planned for the approve feature.
+- The script was written without the AI being able to run it, and passed on first execution on one
+  machine. That does not show it would pass elsewhere.
+- Identity values are not contiguous because sequences are not rolled back. This is normal.
+
+**Decision.** Keep the partial unique index as the backstop. Build the compare-and-set approval and the
+concurrency test next. First write the naive read-then-write version and show it fails, then replace it.
+
+---
+
 ## Concurrent approval (to be completed)
 
 Folder: `docs/evidence/concurrent-approval/`.
