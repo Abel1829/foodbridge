@@ -15,7 +15,6 @@ approved request, or a request left PENDING.
 timeout, fairness, or any user benefit.
 
 **Problem claim (unobserved).** Food businesses with surplus food experience avoidable
-waste when they cannot find a receiver before the collection deadline. Not yet
-observed; needs 2-3 donor or charity conversations.
+waste when they cannot find a receiver before the collection deadline.
 
 **Outcome claim.** Deliberately not claimed.
