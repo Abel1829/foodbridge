@@ -75,7 +75,7 @@ class AuthIntegrationTest {
 
     @Test
     void register_storesHashedPasswordAndLowercaseEmail() throws Exception {
-        register("  New.Donor@Example.COM ", PASSWORD, "DONOR")
+        register("New.Donor@Example.COM", PASSWORD, "DONOR")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.email").value("new.donor@example.com"))
                 .andExpect(jsonPath("$.role").value("DONOR"))
@@ -104,6 +104,14 @@ class AuthIntegrationTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.fields.password").exists());
         register("not-an-email", PASSWORD, "DONOR")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.email").exists());
+        assertThat(users.count()).isZero();
+    }
+
+    @Test
+    void register_refusesEmailWithSurroundingSpaces() throws Exception {
+        register("  spaced@example.com ", PASSWORD, "DONOR")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fields.email").exists());
         assertThat(users.count()).isZero();
