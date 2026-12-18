@@ -1,0 +1,9 @@
+# Used by tests only (profile "test"). Tests run against their own database so they never touch development data.
+# Create it once:  docker exec foodbridge-postgres psql -U foodbridge_user -d foodbridge_db -c "CREATE DATABASE foodbridge_test;"
+spring:
+  config:
+    import: optional:file:../.env[.properties]   # reads POSTGRES_USER / POSTGRES_PASSWORD from the project's .env
+  datasource:
+    url: jdbc:postgresql://localhost:5435/foodbridge_test
+    username: ${POSTGRES_USER:foodbridge_user}
+    password: ${POSTGRES_PASSWORD:change_me_locally}
