@@ -58,6 +58,18 @@ If these are taken on your machine, change them in `docker-compose.yml`
 - Stop and **delete the database** (also needed after changing the password in `.env`):
   `docker compose down -v`
 
+## Tests
+Tests use their own database so development data is never touched. Create it once (use your own user and database names):
+```powershell
+docker exec foodbridge-postgres psql -U foodbridge_user -d foodbridge_db -c "CREATE DATABASE foodbridge_test;"
+```
+Then run from the `backend` folder, or from IntelliJ (working directory must be `backend`):
+```powershell
+cd backend
+mvn test
+```
+Settings are read from the project's `.env` file.
+
 ## Database schema
 The schema is owned by Flyway migrations in `backend/src/main/resources/db/migration`.
 Hibernate only validates it. See `docs/flyway.md`.
@@ -66,6 +78,7 @@ Hibernate only validates it. See `docs/flyway.md`.
 | File | Content |
 |------|---------|
 | `docs/01-claim.md` | Claim, boundary, limits |
+| `docs/03-decision-map.md` | Key decisions: who cares, who decides, who carries the risk |
 | `docs/02-context.md` | Actors, flow, boundary, constraints, assumptions |
 | `docs/04-evidence.md` | What was run, what was observed, and the limits |
 | `docs/evidence/` | Raw evidence by topic, each folder with a README to re-run it |
@@ -80,4 +93,6 @@ Hibernate only validates it. See `docs/flyway.md`.
 - **Not yet verified on a clean clone.** Planned for Day 9.
 - Day 2: Flyway migrations `V1` (four tables, constraints, approval-backstop index) and `V2` (categories)
   applied; schema constraint tests passed (`docs/04-evidence.md`).
-- Not built yet: auth, donations, requests, approval logic, UI.
+- Day 3: registration, login with server-side sessions, and role rules; authentication integration tests
+  (`docs/04-evidence.md`).
+- Not built yet: donations, requests, approval logic, UI.

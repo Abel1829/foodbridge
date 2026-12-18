@@ -18,6 +18,16 @@
 | 14 | 2026-12-13 | Seed data in its own migration `V2__seed_categories.sql`. | Structure and data changes stay separate; shows the "never edit an applied migration" rule. | - |
 | 15 | 2026-12-13 | Evidence is stored by topic (`docs/evidence/<topic>/`), with named tests and a README to re-run it. | A reader can find the evidence for a claim without knowing which day it was produced; tests named by behaviour are readable in the output. | Evidence grows beyond one folder per topic. |
 | 16 | 2026-12-13 | Evidence output is written inside the container and copied out with `docker cp`. | PowerShell redirection can write UTF-16, which looks garbled on GitHub. | CI produces the evidence. |
+| 17 | 2026-12-18 | Login uses server-side sessions (Spring Security), not JWT. | One application, one browser client: simpler and no token storage to manage. | The interface is hosted on another address, or a mobile app is added. |
+| 18 | 2026-12-18 | Passwords are stored as BCrypt hashes; the minimum length is 8 and the maximum 72. | BCrypt only uses the first 72 bytes. | A stronger password policy is required. |
+| 19 | 2026-12-18 | Login returns the same 401 message for an unknown email, a wrong password and a deactivated account. | Does not reveal which emails have accounts. | - |
+| 20 | 2026-12-18 | Registration does not log the user in; the user logs in afterwards. | Keeps registration and login as two separate, testable steps. | The interface needs a one-step sign-up. |
+| 21 | 2026-12-18 | Only DONOR and RECEIVER can register. ADMIN is not allowed by the database or the API. | The administrator role is outside the first version. | An administrator is added. |
+| 22 | 2026-12-18 | Role rules for the later donation and request routes are written now in `SecurityConfig` (URL rules). Owner checks stay in the services. | Role separation can be tested before the routes exist. | The route names change. |
+| 23 | 2026-12-18 | Tests use their own database `foodbridge_test` in the same PostgreSQL container, with settings read from `.env`. | Tests never touch development data. Testcontainers was not used because of possible incompatibility with the installed Docker version. | Tests run in CI, or Testcontainers is confirmed to work. |
+| 24 | 2026-12-18 | CSRF protection is switched off for now; the session cookie is `SameSite=Lax` and `HttpOnly`. | Avoids extra setup before there is a browser client. See D8 in `docs/03-decision-map.md`. | The React interface is connected (must be re-enabled before delivery). |
+| 25 | 2026-12-18 | There is no catch-all exception handler. | Unknown faults must stay visible instead of being hidden as a generic error. | - |
+| 26 | 2026-12-18 | An email with spaces around it is refused (400); the client must send it trimmed. The service lowercases emails. | Found by the first test run: validation runs before the service trims. | The interface must be forgiving about spaces. |
 
 ## Known risks (not decisions)
 
@@ -27,5 +37,11 @@
 - The schema enforces "at most one approved request per donation". It cannot enforce "the donation
   is RESERVED exactly when one request is approved", because that spans two tables. That half
   depends on the compare-and-set `UPDATE` (Day 6-7) and its concurrency test.
-- The first run succeeded only on one machine. Reproducibility is unproven until the Day 9
-  clean-clone test.
+- CSRF protection is off (decision 24). Anyone who can make a logged-in user's browser send a request
+  could act as that user, limited only by `SameSite=Lax`. Must be re-enabled before delivery.
+- Login has no limit on attempts, so a password can be guessed repeatedly. Not planned for the first version.
+- Sessions are kept in memory: restarting the backend logs everyone out, and several instances would not share sessions.
+- A user who is deactivated while logged in keeps the current session until it ends.
+- The role tests use a simulated user, not a real login, and check only that security lets the request through or
+  refuses it. The donation and request routes do not exist yet.
+- The first run succeeded only on one machine. Reproducibility is unproven until the Day 9 clean-clone test.

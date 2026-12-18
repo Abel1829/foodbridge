@@ -50,6 +50,42 @@ concurrency test next. First write the naive read-then-write version and show it
 
 ---
 
+## Registration, login and roles
+
+**Claim tested.** A person can register as a donor or receiver, log in, and is then allowed only the actions of their
+role. Passwords are never stored as text. Wrong credentials give a generic refusal.
+
+**Method.** `AuthIntegrationTest` runs against a real PostgreSQL database (`foodbridge_test`) through MockMvc, started
+with Maven (`test` goal). The result files are in `docs/evidence/auth/`.
+
+**Tests (named by behaviour).** `register_storesHashedPasswordAndLowercaseEmail`,
+`register_refusesDuplicateEmailIgnoringCase`, `register_refusesShortPasswordAndBadEmail`,
+`register_refusesEmailWithSurroundingSpaces`, `register_refusesAdminAndMissingRole`,
+`login_createsSession_andMeReturnsTheUser`, `login_failsWithTheSameMessageForWrongPasswordAndUnknownEmail`,
+`login_failsForDeactivatedAccount`, `me_requiresLogin`, `logout_endsTheSession`,
+`donorRoutes_areRefusedToReceivers_andOpenToDonors`, `receiverRoutes_areRefusedToDonors_andOpenToReceivers`,
+`protectedRoutes_answer401WhenNotLoggedIn`, `healthCheck_isPublic`.
+
+**Observed.**
+- Run 1 (`docs/evidence/auth/run1-test-summary.txt`): 12 of 13 authentication tests passed, 1 failed. The failure was
+  `register_storesHashedPasswordAndLowercaseEmail`: expected 201, got 400. The test sent an email with spaces around it,
+  and input validation refuses that before the service trims it. The application behaved as designed; the test held a
+  wrong assumption.
+- Fix: the test now sends an email without spaces, and a new test (`register_refusesEmailWithSurroundingSpaces`)
+  records the rule.
+- Run 2 (`docs/evidence/auth/run2-test-summary.txt`): [N] of [N] authentication tests passed, [N] failed.
+- The test database was empty after the run (`SELECT count(*) FROM users` returned [N]).
+- On startup the log showed Flyway applying migrations 1 and 2 to a new database and Hibernate validating the entities
+  against the tables without error.
+
+**Limits to state.** The role tests use a simulated logged-in user and check only that security lets the request through
+or refuses it; the donation and request routes do not exist yet. CSRF protection is off. There is no limit on login
+attempts. Tests ran on one machine.
+
+**Decision.** Keep sessions and the role rules. Re-enable CSRF protection when the interface is connected.
+
+---
+
 ## Concurrent approval (to be completed)
 
 Folder: `docs/evidence/concurrent-approval/`.
