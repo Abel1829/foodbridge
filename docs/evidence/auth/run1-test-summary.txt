@@ -1,0 +1,13 @@
+﻿FAIL  register_storesHashedPasswordAndLowercaseEmail
+PASS  me_requiresLogin
+PASS  register_refusesAdminAndMissingRole
+PASS  login_createsSession_andMeReturnsTheUser
+PASS  logout_endsTheSession
+PASS  protectedRoutes_answer401WhenNotLoggedIn
+PASS  donorRoutes_areRefusedToReceivers_andOpenToDonors
+PASS  register_refusesShortPasswordAndBadEmail
+PASS  login_failsForDeactivatedAccount
+PASS  register_refusesDuplicateEmailIgnoringCase
+PASS  healthCheck_isPublic
+PASS  receiverRoutes_areRefusedToDonors_andOpenToReceivers
+PASS  login_failsWithTheSameMessageForWrongPasswordAndUnknownEmail
