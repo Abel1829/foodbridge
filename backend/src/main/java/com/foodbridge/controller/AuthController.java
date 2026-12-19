@@ -28,34 +28,32 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/auth")
-public class AuthController {
+public class AuthController{
 
     private final AuthService authService;
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
     private final SecurityContextHolderStrategy contextHolder = SecurityContextHolder.getContextHolderStrategy();
 
-    public AuthController(AuthService authService, AuthenticationManager authenticationManager) {
+    public AuthController(AuthService authService, AuthenticationManager authenticationManager){
         this.authService = authService;
         this.authenticationManager = authenticationManager;
     }
 
     @PostMapping("/register")
-    public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request){
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request,
-                                   HttpServletRequest httpRequest,
-                                   HttpServletResponse httpResponse) {
-        try {
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse){
+        try{
             Authentication authentication = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(
                             authService.normalizeEmail(request.email()), request.password()));
 
             // New session id after login, so an id known before login is useless.
-            if (httpRequest.getSession(false) != null) {
+            if (httpRequest.getSession(false) != null){
                 httpRequest.changeSessionId();
             }
             SecurityContext context = contextHolder.createEmptyContext();
@@ -64,21 +62,20 @@ public class AuthController {
             securityContextRepository.saveContext(context, httpRequest, httpResponse);
 
             return ResponseEntity.ok(authService.currentUser(authentication.getName()));
-        } catch (AuthenticationException ex) {
-            // Same answer for an unknown email, a wrong password and a deactivated account.
+        } catch (AuthenticationException ex){
+            // a message for an unknown email, a wrong password and a deactivated account.
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(new ApiError("INVALID_CREDENTIALS", "Invalid email or password.", null));
         }
     }
 
     @GetMapping("/me")
-    public UserResponse me(Authentication authentication) {
+    public UserResponse me(Authentication authentication){
         return authService.currentUser(authentication.getName());
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response,
-                                       Authentication authentication) {
+    public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response, Authentication authentication){
         new SecurityContextLogoutHandler().logout(request, response, authentication);
         return ResponseEntity.noContent().build();
     }

@@ -28,6 +28,15 @@
 | 24 | 2026-12-18 | CSRF protection is switched off for now; the session cookie is `SameSite=Lax` and `HttpOnly`. | Avoids extra setup before there is a browser client. See D8 in `docs/03-decision-map.md`. | The React interface is connected (must be re-enabled before delivery). |
 | 25 | 2026-12-18 | There is no catch-all exception handler. | Unknown faults must stay visible instead of being hidden as a generic error. | - |
 | 26 | 2026-12-18 | An email with spaces around it is refused (400); the client must send it trimmed. The service lowercases emails. | Found by the first test run: validation runs before the service trims. | The interface must be forgiving about spaces. |
+| 27 | 2026-12-19 | Only an AVAILABLE listing can be cancelled. A RESERVED listing cannot be cancelled in the first version. | Cancelling a reservation is a second competing action that is outside the first increment. | Donors need to withdraw a reservation. |
+| 28 | 2026-12-19 | Status changes use a compare-and-set query (`transitionIfOwnerAndStatus`): one statement that checks the owner and the current status and changes the status; the number of changed rows tells whether the caller won. | The same pattern will protect approval. Two cancels cannot both succeed. | The concurrency tests fail. |
+| 29 | 2026-12-19 | Other users see a listing only while it is AVAILABLE and before its deadline; otherwise the answer is 404, not 403. Only the owner sees it in any state. | Nothing is revealed about withdrawn, reserved or expired listings. | A receiver needs to see the history of a request. |
+| 30 | 2026-12-19 | Allergen information is required (the donor writes "unknown" if unknown). | The platform cannot certify safety, so the information must at least be stated. | - |
+| 31 | 2026-12-19 | The collection deadline cannot be later than the expiry or use-by date. | Food must not be offered for collection after it expires. | - |
+| 32 | 2026-12-19 | The API never returns a donor's email, phone or address; the donor appears as organisation name or full name. | Protects personal data (see D6 in the decision map). | Contact details must be shown after approval. |
+| 33 | 2026-12-19 | Cancelling returns 200 with the updated listing, not 204. | The client can show the new state without another call. | - |
+| 34 | 2026-12-19 | Errors use one JSON shape with the codes VALIDATION_FAILED (400), FORBIDDEN (403), NOT_FOUND (404) and INVALID_STATE (409). | One shape is easy for the client to handle and for tests to check. | - |
+| 35 | 2026-12-19 | Tests empty the test database with `TRUNCATE ... RESTART IDENTITY CASCADE` on the three data tables (not on `food_categories` or Flyway's history). | A failed test cannot leave data that breaks the next test. | - |
 
 ## Known risks (not decisions)
 
@@ -44,4 +53,6 @@
 - A user who is deactivated while logged in keeps the current session until it ends.
 - The role tests use a simulated user, not a real login, and check only that security lets the request through or
   refuses it. The donation and request routes do not exist yet.
+- Cancelling someone else's listing answers 403, which confirms that the listing exists. Accepted because available listings are visible anyway.
+- The two-cancels-at-once test checks the final outcome (one 200, one 409). It cannot prove that the requests overlapped inside the database. The test `compareAndSet_firstCallWins_secondCallChangesNothing` shows the mechanism directly.
 - The first run succeeded only on one machine. Reproducibility is unproven until the Day 9 clean-clone test.

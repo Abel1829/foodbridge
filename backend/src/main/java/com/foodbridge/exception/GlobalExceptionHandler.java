@@ -16,10 +16,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * There is deliberately no catch-all handler: unknown problems must stay visible.
  */
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler{
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex) {
+    public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex){
         Map<String, String> fields = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors()
                 .forEach(e -> fields.putIfAbsent(e.getField(), e.getDefaultMessage()));
@@ -28,20 +28,44 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException ex) {
+    public ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException ex){
         return ResponseEntity.badRequest()
                 .body(new ApiError("INVALID_REQUEST", "The request body is missing or not valid.", null));
     }
 
     @ExceptionHandler(EmailAlreadyUsedException.class)
-    public ResponseEntity<ApiError> handleEmailUsed(EmailAlreadyUsedException ex) {
+    public ResponseEntity<ApiError> handleEmailUsed(EmailAlreadyUsedException ex){
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ApiError("EMAIL_ALREADY_USED", ex.getMessage(), null));
     }
 
+    @ExceptionHandler(InvalidRequestException.class)
+    public ResponseEntity<ApiError> handleInvalidRequest(InvalidRequestException ex){
+        return ResponseEntity.badRequest()
+                .body(new ApiError("VALIDATION_FAILED", ex.getMessage(), Map.of(ex.getField(), ex.getMessage())));
+    }
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ApiError> handleNotFound(ResourceNotFoundException ex){
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiError("NOT_FOUND", ex.getMessage(), null));
+    }
+
+    @ExceptionHandler(ForbiddenOperationException.class)
+    public ResponseEntity<ApiError> handleForbidden(ForbiddenOperationException ex){
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ApiError("FORBIDDEN", ex.getMessage(), null));
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ApiError> handleConflict(ConflictException ex){
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiError("INVALID_STATE", ex.getMessage(), null));
+    }
+
     /** Safety net for races: the database unique constraint refused a duplicate. */
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ApiError> handleIntegrity(DataIntegrityViolationException ex) {
+    public ResponseEntity<ApiError> handleIntegrity(DataIntegrityViolationException ex){
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ApiError("CONFLICT", "The request conflicts with existing data.", null));
     }

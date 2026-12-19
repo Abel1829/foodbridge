@@ -14,5 +14,5 @@ public record RegisterRequest(
         @NotNull Role role,
         @Size(max = 30) String phone,
         @Size(max = 255) String address,
-        @Size(max = 150) String organizationName) {
+        @Size(max = 150) String organizationName){
 }

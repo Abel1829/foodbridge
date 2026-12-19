@@ -15,27 +15,27 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
-public class AuthService {
+public class AuthService{
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
 
-    public AuthService(UserRepository users, PasswordEncoder passwordEncoder) {
+    public AuthService(UserRepository users, PasswordEncoder passwordEncoder){
         this.users = users;
         this.passwordEncoder = passwordEncoder;
     }
 
     /** Emails are stored and compared in lowercase without surrounding spaces. */
-    public String normalizeEmail(String email) {
+    public String normalizeEmail(String email){
         return email.trim().toLowerCase(Locale.ROOT);
     }
 
     @Transactional
-    public UserResponse register(RegisterRequest request) {
+    public UserResponse register(RegisterRequest request){
         String email = normalizeEmail(request.email());
-        if (users.existsByEmail(email)) {
+        if (users.existsByEmail(email)){
             throw new EmailAlreadyUsedException();
         }
         User user = new User(
@@ -54,17 +54,17 @@ public class AuthService {
     }
 
     @Transactional(readOnly = true)
-    public UserResponse currentUser(String email) {
+    public UserResponse currentUser(String email){
         return users.findByEmail(email)
                 .map(this::toResponse)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User no longer exists"));
     }
 
-    private UserResponse toResponse(User u) {
+    private UserResponse toResponse(User u){
         return new UserResponse(u.getId(), u.getFullName(), u.getEmail(), u.getOrganizationName(), u.getRole());
     }
 
-    private static String blankToNull(String value) {
+    private static String blankToNull(String value){
         return (value == null || value.isBlank()) ? null : value.trim();
     }
 }

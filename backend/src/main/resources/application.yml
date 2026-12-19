@@ -6,7 +6,7 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: validate   # schema is owned by Flyway, never by Hibernate
+      ddl-auto: validate   # schema is owned by Flyway, never by Hibernate.
   flyway:
     enabled: true
 

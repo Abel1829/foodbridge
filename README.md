@@ -84,15 +84,3 @@ Hibernate only validates it. See `docs/flyway.md`.
 | `docs/evidence/` | Raw evidence by topic, each folder with a README to re-run it |
 | `docs/flyway.md` | How database migrations work in this project |
 | `docs/decisions.md` | Decisions and reasons |
-| `docs/ai-log.md` | AI use and blockers |
-
-## Status
-- Day 1: verified on one machine (Windows, IntelliJ IDEA, Java 21, Docker Desktop).
-  Backend starts, connects to PostgreSQL 17, Flyway runs (0 migrations),
-  `/actuator/health` returns `UP`.
-- **Not yet verified on a clean clone.** Planned for Day 9.
-- Day 2: Flyway migrations `V1` (four tables, constraints, approval-backstop index) and `V2` (categories)
-  applied; schema constraint tests passed (`docs/04-evidence.md`).
-- Day 3: registration, login with server-side sessions, and role rules; authentication integration tests
-  (`docs/04-evidence.md`).
-- Not built yet: donations, requests, approval logic, UI.

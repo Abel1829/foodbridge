@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.foodbridge.entity.User;
 import com.foodbridge.repository.UserRepository;
+import com.foodbridge.support.TestDb;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -32,7 +34,7 @@ import org.springframework.test.web.servlet.ResultActions;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class AuthIntegrationTest {
+class AuthIntegrationTest{
 
     private static final String PASSWORD = "Passw0rd-test";
 
@@ -40,16 +42,17 @@ class AuthIntegrationTest {
     @Autowired UserRepository users;
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired ObjectMapper json;
+    @Autowired JdbcTemplate jdbc;
 
     @BeforeEach
     @AfterEach
-    void cleanUsers() {
-        users.deleteAll();
+    void cleanUsers(){
+        TestDb.clean(jdbc);
     }
 
     // ---------------------------------------------------------------- helpers
 
-    private ResultActions register(String email, String password, String role) throws Exception {
+    private ResultActions register(String email, String password, String role) throws Exception{
         Map<String, Object> body = new java.util.HashMap<>();
         body.put("fullName", "Test Person");
         body.put("email", email);
@@ -60,13 +63,13 @@ class AuthIntegrationTest {
                 .content(json.writeValueAsString(body)));
     }
 
-    private ResultActions login(String email, String password) throws Exception {
+    private ResultActions login(String email, String password) throws Exception{
         return mvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("email", email, "password", password))));
     }
 
-    private MockHttpSession loginSession(String email) throws Exception {
+    private MockHttpSession loginSession(String email) throws Exception{
         MvcResult result = login(email, PASSWORD).andExpect(status().isOk()).andReturn();
         return (MockHttpSession) result.getRequest().getSession(false);
     }
@@ -74,7 +77,7 @@ class AuthIntegrationTest {
     // ---------------------------------------------------------------- registration
 
     @Test
-    void register_storesHashedPasswordAndLowercaseEmail() throws Exception {
+    void register_storesHashedPasswordAndLowercaseEmail() throws Exception{
         register("New.Donor@Example.COM", PASSWORD, "DONOR")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.email").value("new.donor@example.com"))
@@ -89,7 +92,7 @@ class AuthIntegrationTest {
     }
 
     @Test
-    void register_refusesDuplicateEmailIgnoringCase() throws Exception {
+    void register_refusesDuplicateEmailIgnoringCase() throws Exception{
         register("same@example.com", PASSWORD, "DONOR").andExpect(status().isCreated());
         register("SAME@example.com", PASSWORD, "RECEIVER")
                 .andExpect(status().isConflict())
@@ -98,7 +101,7 @@ class AuthIntegrationTest {
     }
 
     @Test
-    void register_refusesShortPasswordAndBadEmail() throws Exception {
+    void register_refusesShortPasswordAndBadEmail() throws Exception{
         register("ok@example.com", "short", "DONOR")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
@@ -110,7 +113,7 @@ class AuthIntegrationTest {
     }
 
     @Test
-    void register_refusesEmailWithSurroundingSpaces() throws Exception {
+    void register_refusesEmailWithSurroundingSpaces() throws Exception{
         register("  spaced@example.com ", PASSWORD, "DONOR")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fields.email").exists());
@@ -118,7 +121,7 @@ class AuthIntegrationTest {
     }
 
     @Test
-    void register_refusesAdminAndMissingRole() throws Exception {
+    void register_refusesAdminAndMissingRole() throws Exception{
         register("admin@example.com", PASSWORD, "ADMIN").andExpect(status().isBadRequest());
         register("norole@example.com", PASSWORD, null)
                 .andExpect(status().isBadRequest())
@@ -129,7 +132,7 @@ class AuthIntegrationTest {
     // ---------------------------------------------------------------- login and sessions
 
     @Test
-    void login_createsSession_andMeReturnsTheUser() throws Exception {
+    void login_createsSession_andMeReturnsTheUser() throws Exception{
         register("donor@example.com", PASSWORD, "DONOR").andExpect(status().isCreated());
         MockHttpSession session = loginSession("Donor@Example.com");   // case does not matter
 
@@ -140,7 +143,7 @@ class AuthIntegrationTest {
     }
 
     @Test
-    void login_failsWithTheSameMessageForWrongPasswordAndUnknownEmail() throws Exception {
+    void login_failsWithTheSameMessageForWrongPasswordAndUnknownEmail() throws Exception{
         register("donor@example.com", PASSWORD, "DONOR").andExpect(status().isCreated());
 
         login("donor@example.com", "wrong-password")
@@ -153,7 +156,7 @@ class AuthIntegrationTest {
     }
 
     @Test
-    void login_failsForDeactivatedAccount() throws Exception {
+    void login_failsForDeactivatedAccount() throws Exception{
         register("gone@example.com", PASSWORD, "RECEIVER").andExpect(status().isCreated());
         User user = users.findByEmail("gone@example.com").orElseThrow();
         user.setActive(false);
@@ -163,12 +166,12 @@ class AuthIntegrationTest {
     }
 
     @Test
-    void me_requiresLogin() throws Exception {
+    void me_requiresLogin() throws Exception{
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
     }
 
     @Test
-    void logout_endsTheSession() throws Exception {
+    void logout_endsTheSession() throws Exception{
         register("donor@example.com", PASSWORD, "DONOR").andExpect(status().isCreated());
         MockHttpSession session = loginSession("donor@example.com");
 
@@ -179,12 +182,12 @@ class AuthIntegrationTest {
     // ---------------------------------------------------------------- role separation
 
     /** Passing security means "not 401 and not 403". The routes themselves arrive in later days (404 for now). */
-    private static void assertPassesSecurity(MvcResult result) {
+    private static void assertPassesSecurity(MvcResult result){
         assertThat(result.getResponse().getStatus()).isNotIn(401, 403);
     }
 
     @Test
-    void donorRoutes_areRefusedToReceivers_andOpenToDonors() throws Exception {
+    void donorRoutes_areRefusedToReceivers_andOpenToDonors() throws Exception{
         var receiver = user("receiver@example.com").roles("RECEIVER");
         var donor = user("donor@example.com").roles("DONOR");
 
@@ -197,7 +200,7 @@ class AuthIntegrationTest {
     }
 
     @Test
-    void receiverRoutes_areRefusedToDonors_andOpenToReceivers() throws Exception {
+    void receiverRoutes_areRefusedToDonors_andOpenToReceivers() throws Exception{
         var receiver = user("receiver@example.com").roles("RECEIVER");
         var donor = user("donor@example.com").roles("DONOR");
 
@@ -209,13 +212,13 @@ class AuthIntegrationTest {
     }
 
     @Test
-    void protectedRoutes_answer401WhenNotLoggedIn() throws Exception {
+    void protectedRoutes_answer401WhenNotLoggedIn() throws Exception{
         mvc.perform(get("/api/donations")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/donations")).andExpect(status().isUnauthorized());
     }
 
     @Test
-    void healthCheck_isPublic() throws Exception {
+    void healthCheck_isPublic() throws Exception{
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
     }
 }
