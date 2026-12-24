@@ -2,7 +2,7 @@
 
 | # | Date | Decision | Why | Revisit if |
 |---|------|----------|-----|-----------|
-| 1 | 2026-12-13 | Scope cut to one increment: donate, request, approve. | The course grades evidence, not features; 10-day limit. | Time remains after Day 9. |
+| 1 | 2026-12-13 | Scope cut to one increment: donate, request, approve. | The course grades evidence, not features; 10-day limit. | Time remains after Version 9. |
 | 2 | 2026-12-13 | Compare-and-set `UPDATE ... WHERE status='AVAILABLE'` is the atomic boundary, with a partial unique index as backstop. | Matches the lecture pattern; simple to defend; PostgreSQL READ COMMITTED re-checks the WHERE after waiting for the other transaction. | The concurrency test fails. |
 | 3 | 2026-12-13 | Flyway owns the schema; Hibernate `ddl-auto: validate`. | Constraints are part of the evidence and must be versioned and repeatable. See `docs/flyway.md`. | Never in this project. |
 | 4 | 2026-12-13 | RabbitMQ and the email worker are deferred. | Not needed for the claim. | Checkpoint D (architecture change). |
@@ -37,6 +37,14 @@
 | 33 | 2026-12-19 | Cancelling returns 200 with the updated listing, not 204. | The client can show the new state without another call. | - |
 | 34 | 2026-12-19 | Errors use one JSON shape with the codes VALIDATION_FAILED (400), FORBIDDEN (403), NOT_FOUND (404) and INVALID_STATE (409). | One shape is easy for the client to handle and for tests to check. | - |
 | 35 | 2026-12-19 | Tests empty the test database with `TRUNCATE ... RESTART IDENTITY CASCADE` on the three data tables (not on `food_categories` or Flyway's history). | A failed test cannot leave data that breaks the next test. | - |
+| 36 | 2026-12-19 | Every change goes through a branch and a pull request that is merged into `main`. (A short-lived idea of pushing directly to `main` was dropped the same day.) | The pull request is the review step and keeps a readable history. | A second person joins, or the pull request step adds no value. |
+| 37 | 2026-12-20 | Browsing shows only AVAILABLE listings before their deadline, soonest deadline first; filters: category and text (title or description, case-insensitive); pages of 1 to 50 (default 20). | The most urgent food is shown first, and the page size is bounded. | Receivers ask for sorting by distance or by newest. |
+| 38 | 2026-12-20 | Filters are built with the JPA criteria API, and user text is escaped so `%` and `_` are ordinary characters. | A query with optional parameters can fail on PostgreSQL when a parameter is null. Escaping stops users from using wildcards. | - |
+| 39 | 2026-12-20 | Creating a request first reads the donation with a shared row lock (`SELECT ... FOR SHARE`). | While a request is created, no approval or cancellation can change the listing; if one has just committed, the request sees the new status. This keeps "no waiting request on a reserved or cancelled listing" true. | The approval tests show the lock is unnecessary or causes deadlocks. |
+| 40 | 2026-12-20 | A request for a listing that exists but is no longer available answers 409; an unknown listing answers 404. | The receiver most likely saw the listing earlier, so "no longer available" is clearer than "not found". | - |
+| 41 | 2026-12-20 | Cancelling a listing rejects its PENDING requests in the same transaction. | A cancelled listing must not keep waiting requests. | Receivers should see a different status for this case. |
+| 42 | 2026-12-20 | A receiver may send a new request after a rejection or a cancellation, but not while another request for the same listing is PENDING, APPROVED or COMPLETED. | Matches the partial unique index `one_live_request_per_receiver`. | - |
+| 43 | 2026-12-20 | A receiver cannot withdraw a request yet, and a donor cannot yet list the requests for a listing. | Left for the approval version, to keep this version small. | - |
 
 ## Known risks (not decisions)
 
@@ -45,7 +53,7 @@
   startup fails loudly.
 - The schema enforces "at most one approved request per donation". It cannot enforce "the donation
   is RESERVED exactly when one request is approved", because that spans two tables. That half
-  depends on the compare-and-set `UPDATE` (Day 6-7) and its concurrency test.
+  depends on the compare-and-set `UPDATE` (Version 6-7) and its concurrency test.
 - CSRF protection is off (decision 24). Anyone who can make a logged-in user's browser send a request
   could act as that user, limited only by `SameSite=Lax`. Must be re-enabled before delivery.
 - Login has no limit on attempts, so a password can be guessed repeatedly. Not planned for the first version.
@@ -55,4 +63,4 @@
   refuses it. The donation and request routes do not exist yet.
 - Cancelling someone else's listing answers 403, which confirms that the listing exists. Accepted because available listings are visible anyway.
 - The two-cancels-at-once test checks the final outcome (one 200, one 409). It cannot prove that the requests overlapped inside the database. The test `compareAndSet_firstCallWins_secondCallChangesNothing` shows the mechanism directly.
-- The first run succeeded only on one machine. Reproducibility is unproven until the Day 9 clean-clone test.
+- The first run succeeded only on one machine. Reproducibility is unproven until the Version 9 clean-clone test.

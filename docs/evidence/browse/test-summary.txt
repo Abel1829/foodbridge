@@ -1,0 +1,8 @@
+﻿PASS  browse_pagesTheResults
+PASS  browse_refusesInvalidPaging
+PASS  browse_requiresLogin
+PASS  browse_listsSoonestDeadlineFirst
+PASS  browse_showsOnlyAvailableListingsBeforeTheirDeadline
+PASS  browse_filtersByCategory
+PASS  browse_searchesTitleAndDescription_ignoringCase
+PASS  browse_treatsPercentAndUnderscoreAsOrdinaryCharacters
