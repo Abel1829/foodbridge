@@ -1,0 +1,10 @@
+﻿PASS  cancellingAListing_rejectsItsPendingRequests
+PASS  request_unknownListing_isNotFound
+PASS  requestRacingCancel_neverLeavesAPendingRequestOnACancelledListing
+PASS  request_canBeSentAgainAfterARejection
+PASS  request_refusesTooLongMessage
+PASS  request_createsPendingRequest_linkedToTheReceiver
+PASS  request_twoReceiversCanBothRequestTheSameListing
+PASS  request_sameReceiverTwice_isConflict
+PASS  request_donorIsRefused
+PASS  request_refusedWhenListingIsCancelledReservedOrExpired
