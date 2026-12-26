@@ -11,9 +11,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
-public interface DonationRequestRepository extends JpaRepository<DonationRequest, Long>{
+public interface DonationRequestRepository extends JpaRepository<DonationRequest, Long> {
 
     List<DonationRequest> findByReceiverIdOrderByRequestedAtDesc(Long receiverId);
+
+    List<DonationRequest> findByDonationIdOrderByRequestedAtAsc(Long donationId);
 
     boolean existsByDonationIdAndReceiverIdAndStatusIn(Long donationId, Long receiverId,
                                                        Collection<RequestStatus> statuses);
@@ -30,4 +32,13 @@ public interface DonationRequestRepository extends JpaRepository<DonationRequest
                            @Param("from") RequestStatus from,
                            @Param("to") RequestStatus to,
                            @Param("now") Instant now);
+
+    /**
+     * VERSION 6 ONLY, replaced in Version 7. Sets the status WITHOUT checking the old one.
+     * Used by the deliberately naive approval.
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update DonationRequest r set r.status = :to, r.updatedAt = :now where r.id = :id")
+    int forceStatus(@Param("id") Long id, @Param("to") RequestStatus to, @Param("now") Instant now);
 }
