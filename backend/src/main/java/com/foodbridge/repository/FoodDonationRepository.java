@@ -19,7 +19,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
 public interface FoodDonationRepository
-        extends JpaRepository<FoodDonation, Long>, JpaSpecificationExecutor<FoodDonation>{
+        extends JpaRepository<FoodDonation, Long>, JpaSpecificationExecutor<FoodDonation> {
 
     List<FoodDonation> findByDonorIdOrderByCreatedAtDesc(Long donorId);
 
@@ -55,4 +55,26 @@ public interface FoodDonationRepository
                                    @Param("from") DonationStatus from,
                                    @Param("to") DonationStatus to,
                                    @Param("now") Instant now);
+
+    /**
+     * The approval's atomic step (compare-and-set). Reserves the listing ONLY IF it still belongs to the donor,
+     * is still AVAILABLE and its deadline has not passed. The check and the change are ONE statement.
+     * If another transaction changed the row first, PostgreSQL re-checks the WHERE part after that transaction
+     * commits, finds the status different, and this statement changes nothing.
+     *
+     * @return 1 if this call reserved the listing (it won), 0 if it lost
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update FoodDonation d
+               set d.status = :reserved, d.updatedAt = :now
+             where d.id = :id and d.donor.id = :donorId
+               and d.status = :available and d.availableUntil > :now
+            """)
+    int reserveIfAvailable(@Param("id") Long id,
+                           @Param("donorId") Long donorId,
+                           @Param("available") DonationStatus available,
+                           @Param("reserved") DonationStatus reserved,
+                           @Param("now") Instant now);
 }
