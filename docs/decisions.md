@@ -45,6 +45,11 @@
 | 41 | 2026-12-20 | Cancelling a listing rejects its PENDING requests in the same transaction. | A cancelled listing must not keep waiting requests. | Receivers should see a different status for this case. |
 | 42 | 2026-12-20 | A receiver may send a new request after a rejection or a cancellation, but not while another request for the same listing is PENDING, APPROVED or COMPLETED. | Matches the partial unique index `one_live_request_per_receiver`. | - |
 | 43 | 2026-12-20 | A receiver cannot withdraw a request yet, and a donor cannot yet list the requests for a listing. | Left for the approval version, to keep this version small. | - |
+| 44 | 2026-12-21 | Version 6 writes approval as a plain read-then-write on purpose (check the state, then write without checking again). Version 7 replaces it. | To observe the failure before fixing it. The claim "exactly one approval wins" means little unless the unsafe version is seen to fail. | - |
+| 45 | 2026-12-21 | A test seam, `ApprovalHook`, runs a test action between the check and the write. It does nothing in production. | A race that depends on timing cannot be tested reliably. The hook makes both approvals pass the check before either writes, every time. | The seam is removed if it is no longer needed after Version 7. |
+| 46 | 2026-12-21 | One test drops the index `one_approval_per_donation` in the test database, runs the race, truncates the data and recreates the index in a `finally` block. | It shows what the application code does without the database backstop. The test database holds no data worth keeping. | The test is replaced by one that does not touch the schema. |
+| 47 | 2026-12-21 | Approving a request sets the listing to RESERVED, the request to APPROVED and every other PENDING request of the listing to REJECTED, in one transaction. | This is the invariant: RESERVED if and only if exactly one request is APPROVED and none is PENDING. | - |
+| 48 | 2026-12-21 | A donor sees each request's receiver name and message, not contact details. A receiver sees the pickup address only when the request is APPROVED. | Personal data is released only when it is needed. | Receivers and donors need to contact each other before pickup. |
 
 ## Known risks (not decisions)
 
@@ -64,3 +69,6 @@
 - Cancelling someone else's listing answers 403, which confirms that the listing exists. Accepted because available listings are visible anyway.
 - The two-cancels-at-once test checks the final outcome (one 200, one 409). It cannot prove that the requests overlapped inside the database. The test `compareAndSet_firstCallWins_secondCallChangesNothing` shows the mechanism directly.
 - The first run succeeded only on one machine. Reproducibility is unproven until the Version 9 clean-clone test.
+- Approval is naive until Version 7: with the database index in place two simultaneous approvals leave valid data, but the loser gets the generic CONFLICT answer, and without the index both would be approved (shown by a test).
+- The race tests force the overlap with a hook. They show the outcome for that interleaving, not for every possible one.
+- The receiver's pickup address is shown to an approved receiver, but there is still no way to contact the donor or confirm a pickup.

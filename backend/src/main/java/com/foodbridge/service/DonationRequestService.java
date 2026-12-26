@@ -1,5 +1,6 @@
 package com.foodbridge.service;
 
+import com.foodbridge.dto.DonorRequestResponse;
 import com.foodbridge.dto.RequestResponse;
 import com.foodbridge.entity.DonationRequest;
 import com.foodbridge.entity.FoodDonation;
@@ -24,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
-public class DonationRequestService{
+public class DonationRequestService {
 
     private static final Logger log = LoggerFactory.getLogger(DonationRequestService.class);
     /** A receiver may not hold two requests in these states for the same donation (also a database index). */
@@ -35,28 +36,28 @@ public class DonationRequestService{
     private final UserRepository users;
 
     public DonationRequestService(DonationRequestRepository requests, FoodDonationRepository donations,
-                                  UserRepository users){
+                                  UserRepository users) {
         this.requests = requests;
         this.donations = donations;
         this.users = users;
     }
 
     @Transactional
-    public RequestResponse create(String email, Long donationId, String message){
+    public RequestResponse create(String email, Long donationId, String message) {
         User receiver = requireUser(email);
-        if (receiver.getRole() != Role.RECEIVER){
+        if (receiver.getRole() != Role.RECEIVER) {
             throw new ForbiddenOperationException("Only receivers can request a donation.");
         }
         // Shared lock: the donation's status cannot change until this transaction ends.
         FoodDonation donation = donations.findByIdForShare(donationId).orElseThrow(ResourceNotFoundException::new);
-        if (donation.getDonor().getId().equals(receiver.getId())){
+        if (donation.getDonor().getId().equals(receiver.getId())) {
             throw new ForbiddenOperationException("You cannot request your own donation.");
         }
         Instant now = Instant.now();
-        if (donation.getStatus() != DonationStatus.AVAILABLE || !donation.getAvailableUntil().isAfter(now)){
+        if (donation.getStatus() != DonationStatus.AVAILABLE || !donation.getAvailableUntil().isAfter(now)) {
             throw new ConflictException("This listing is no longer available.");
         }
-        if (requests.existsByDonationIdAndReceiverIdAndStatusIn(donationId, receiver.getId(), LIVE)){
+        if (requests.existsByDonationIdAndReceiverIdAndStatusIn(donationId, receiver.getId(), LIVE)) {
             throw new ConflictException("You already have a request for this listing.");
         }
         DonationRequest saved = requests.saveAndFlush(
@@ -66,25 +67,46 @@ public class DonationRequestService{
     }
 
     @Transactional(readOnly = true)
-    public List<RequestResponse> mine(String email){
+    public List<RequestResponse> mine(String email) {
         User receiver = requireUser(email);
         return requests.findByReceiverIdOrderByRequestedAtDesc(receiver.getId()).stream()
-                .map(this::toResponse)
+                .map(DonationRequestService::toResponse)
                 .toList();
     }
 
-    private User requireUser(String email){
+    /** The donor of a listing sees every request for it, oldest first. Nobody else may. */
+    @Transactional(readOnly = true)
+    public List<DonorRequestResponse> forDonation(String email, Long donationId) {
+        User donor = requireUser(email);
+        FoodDonation donation = donations.findById(donationId).orElseThrow(ResourceNotFoundException::new);
+        if (!donation.getDonor().getId().equals(donor.getId())) {
+            throw new ForbiddenOperationException("You can only see requests for your own listings.");
+        }
+        return requests.findByDonationIdOrderByRequestedAtAsc(donationId).stream()
+                .map(DonationRequestService::toDonorResponse)
+                .toList();
+    }
+
+    private User requireUser(String email) {
         return users.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User no longer exists"));
     }
 
-    private RequestResponse toResponse(DonationRequest r){
+    /** Needs an open session (the donation is loaded lazily). The pickup address is shown only once APPROVED. */
+    static RequestResponse toResponse(DonationRequest r) {
         FoodDonation d = r.getDonation();
+        String pickup = r.getStatus() == RequestStatus.APPROVED ? d.getPickupAddress() : null;
         return new RequestResponse(r.getId(), d.getId(), d.getTitle(), d.getStatus(), r.getStatus(),
-                r.getMessage(), r.getRequestedAt(), r.getUpdatedAt());
+                r.getMessage(), r.getRequestedAt(), r.getUpdatedAt(), pickup);
     }
 
-    private static String blankToNull(String value){
+    private static DonorRequestResponse toDonorResponse(DonationRequest r) {
+        User receiver = r.getReceiver();
+        String name = receiver.getOrganizationName() != null ? receiver.getOrganizationName() : receiver.getFullName();
+        return new DonorRequestResponse(r.getId(), name, r.getMessage(), r.getStatus(), r.getRequestedAt());
+    }
+
+    private static String blankToNull(String value) {
         return (value == null || value.isBlank()) ? null : value.trim();
     }
 }

@@ -19,7 +19,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
 public interface FoodDonationRepository
-        extends JpaRepository<FoodDonation, Long>, JpaSpecificationExecutor<FoodDonation>{
+        extends JpaRepository<FoodDonation, Long>, JpaSpecificationExecutor<FoodDonation> {
 
     List<FoodDonation> findByDonorIdOrderByCreatedAtDesc(Long donorId);
 
@@ -55,4 +55,13 @@ public interface FoodDonationRepository
                                    @Param("from") DonationStatus from,
                                    @Param("to") DonationStatus to,
                                    @Param("now") Instant now);
+
+    /**
+     * VERSION 6 ONLY, replaced in Version 7. Sets the status WITHOUT checking the old one.
+     * Used by the deliberately naive approval to show why a check followed by a write is not enough.
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update FoodDonation d set d.status = :to, d.updatedAt = :now where d.id = :id")
+    int forceStatus(@Param("id") Long id, @Param("to") DonationStatus to, @Param("now") Instant now);
 }
