@@ -181,13 +181,18 @@ class AuthIntegrationTest{
 
     // ---------------------------------------------------------------- role separation
 
-    /** Passing security means "not 401 and not 403". The routes themselves arrive in later days (404 for now). */
+    /**
+     * Passing security means "not 401 and not 403". The users in these tests are saved in the database first,
+     * because the routes now run real code, and that code answers 401 for a user that does not exist.
+     */
     private static void assertPassesSecurity(MvcResult result){
         assertThat(result.getResponse().getStatus()).isNotIn(401, 403);
     }
 
     @Test
     void donorRoutes_areRefusedToReceivers_andOpenToDonors() throws Exception{
+        register("receiver@example.com", PASSWORD, "RECEIVER").andExpect(status().isCreated());
+        register("donor@example.com", PASSWORD, "DONOR").andExpect(status().isCreated());
         var receiver = user("receiver@example.com").roles("RECEIVER");
         var donor = user("donor@example.com").roles("DONOR");
 
@@ -201,6 +206,8 @@ class AuthIntegrationTest{
 
     @Test
     void receiverRoutes_areRefusedToDonors_andOpenToReceivers() throws Exception{
+        register("receiver@example.com", PASSWORD, "RECEIVER").andExpect(status().isCreated());
+        register("donor@example.com", PASSWORD, "DONOR").andExpect(status().isCreated());
         var receiver = user("receiver@example.com").roles("RECEIVER");
         var donor = user("donor@example.com").roles("DONOR");
 

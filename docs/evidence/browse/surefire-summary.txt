@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: com.foodbridge.BrowseIntegrationTest
 -------------------------------------------------------------------------------
-Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.608 s -- in com.foodbridge.BrowseIntegrationTest
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.065 s -- in com.foodbridge.BrowseIntegrationTest
