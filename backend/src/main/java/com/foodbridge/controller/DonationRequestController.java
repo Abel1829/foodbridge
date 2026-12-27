@@ -20,12 +20,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api")
-public class DonationRequestController{
+public class DonationRequestController {
 
     private final DonationRequestService requestService;
     private final ApprovalService approvalService;
 
-    public DonationRequestController(DonationRequestService requestService, ApprovalService approvalService){
+    public DonationRequestController(DonationRequestService requestService, ApprovalService approvalService) {
         this.requestService = requestService;
         this.approvalService = approvalService;
     }
@@ -33,26 +33,26 @@ public class DonationRequestController{
     @PostMapping("/donations/{id}/requests")
     public ResponseEntity<RequestResponse> create(@PathVariable Long id,
                                                   @Valid @RequestBody(required = false) RequestCreateRequest body,
-                                                  Authentication authentication){
+                                                  Authentication authentication) {
         String message = body == null ? null : body.message();
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(requestService.create(authentication.getName(), id, message));
     }
 
     @GetMapping("/requests/mine")
-    public List<RequestResponse> mine(Authentication authentication){
+    public List<RequestResponse> mine(Authentication authentication) {
         return requestService.mine(authentication.getName());
     }
 
     /** Donor: all requests for one of their listings. */
     @GetMapping("/donations/{id}/requests")
-    public List<DonorRequestResponse> forDonation(@PathVariable Long id, Authentication authentication){
+    public List<DonorRequestResponse> forDonation(@PathVariable Long id, Authentication authentication) {
         return requestService.forDonation(authentication.getName(), id);
     }
 
     /** Donor: choose this request. The listing becomes RESERVED and the other waiting requests are rejected. */
     @PatchMapping("/requests/{id}/approve")
-    public RequestResponse approve(@PathVariable Long id, Authentication authentication){
+    public RequestResponse approve(@PathVariable Long id, Authentication authentication) {
         return approvalService.approve(authentication.getName(), id);
     }
 }

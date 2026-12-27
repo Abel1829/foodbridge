@@ -57,11 +57,24 @@ public interface FoodDonationRepository
                                    @Param("now") Instant now);
 
     /**
-     * VERSION 6 ONLY, replaced in Version 7. Sets the status WITHOUT checking the old one.
-     * Used by the deliberately naive approval to show why a check followed by a write is not enough.
+     * The approval's atomic step (compare-and-set). Reserves the listing ONLY IF it still belongs to the donor,
+     * is still AVAILABLE and its deadline has not passed. The check and the change are ONE statement.
+     * If another transaction changed the row first, PostgreSQL re-checks the WHERE part after that transaction
+     * commits, finds the status different, and this statement changes nothing.
+     *
+     * @return 1 if this call reserved the listing (it won), 0 if it lost
      */
     @Transactional
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update FoodDonation d set d.status = :to, d.updatedAt = :now where d.id = :id")
-    int forceStatus(@Param("id") Long id, @Param("to") DonationStatus to, @Param("now") Instant now);
+    @Query("""
+            update FoodDonation d
+               set d.status = :reserved, d.updatedAt = :now
+             where d.id = :id and d.donor.id = :donorId
+               and d.status = :available and d.availableUntil > :now
+            """)
+    int reserveIfAvailable(@Param("id") Long id,
+                           @Param("donorId") Long donorId,
+                           @Param("available") DonationStatus available,
+                           @Param("reserved") DonationStatus reserved,
+                           @Param("now") Instant now);
 }

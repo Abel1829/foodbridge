@@ -21,6 +21,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -42,9 +43,10 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * Version 6: approving a request with the deliberately naive read-then-write code.
- * The first group checks the normal, one-at-a-time behaviour. The second group makes two approvals arrive together
- * and records what the naive code does. Version 7 keeps these tests and changes the expected result of the second group.
+ * Version 7: approving a request with the compare-and-set code.
+ * The first group checks the normal, one-at-a-time behaviour (unchanged since Version 6).
+ * The second group makes approvals overlap on purpose and checks that exactly one wins and the data stays valid,
+ * with and without the database index that Version 6 relied on as a safety net.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -262,15 +264,15 @@ class ApprovalIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
-    // ---------------------------------------------------------------- two approvals at the same time (naive code)
+    // ---------------------------------------------------------------- approvals that overlap (compare-and-set code)
 
     /**
-     * Both approvals pass the check (the listing is AVAILABLE, both requests are PENDING) and only then write.
-     * The unique index one_approval_per_donation refuses the second APPROVED row, so the data stays valid,
-     * but the loser is stopped by a database error (code CONFLICT), not by the application's own check.
+     * Both approvals pass the early checks and only then try to reserve the listing.
+     * The conditional UPDATE lets one of them through; the other changes nothing and is turned away by the
+     * application itself (code INVALID_STATE). In Version 6 the same test ended with code CONFLICT from the database.
      */
     @Test
-    void naiveApproval_twoAtOnce_onlyTheDatabaseIndexStopsTheSecond() throws Exception {
+    void approval_twoAtOnce_oneWins_theApplicationTurnsTheOtherAway() throws Exception {
         long listing = createListing();
         long a = requestFor(receiverA, listing);
         long b = requestFor(receiverB, listing);
@@ -278,21 +280,19 @@ class ApprovalIntegrationTest {
         List<MvcResult> results = approveBothAtOnce(a, b);
 
         assertThat(statusCodes(results)).containsExactly(200, 409);
-        MvcResult loser = results.stream().filter(r -> r.getResponse().getStatus() == 409).findFirst().orElseThrow();
-        String code = JsonPath.read(loser.getResponse().getContentAsString(), "$.code");
-        assertThat(code).isEqualTo("CONFLICT");   // the database safety net, not INVALID_STATE
+        assertThat(loserCode(results)).isEqualTo("INVALID_STATE");
         assertThat(countRequests(listing, "APPROVED")).isEqualTo(1);
         assertThat(countRequests(listing, "PENDING")).isZero();
+        assertThat(countRequests(listing, "REJECTED")).isEqualTo(1);
         assertThat(donationStatus(listing)).isEqualTo("RESERVED");
     }
 
     /**
      * The same race with the database index removed (test database only, restored afterwards).
-     * This shows what the application code alone does: BOTH approvals succeed and two requests are APPROVED.
-     * This test records a DEFECT of the naive code. Version 7 turns the expected result around.
+     * In Version 6 this ended with two APPROVED requests. Now the guarantee comes from the application code.
      */
     @Test
-    void naiveApproval_twoAtOnce_withoutTheIndex_approvesBoth() throws Exception {
+    void approval_twoAtOnce_withoutTheIndex_stillOnlyOneIsApproved() throws Exception {
         long listing = createListing();
         long a = requestFor(receiverA, listing);
         long b = requestFor(receiverB, listing);
@@ -301,11 +301,76 @@ class ApprovalIntegrationTest {
         try {
             List<MvcResult> results = approveBothAtOnce(a, b);
 
-            assertThat(statusCodes(results)).containsExactly(200, 200);
-            assertThat(countRequests(listing, "APPROVED")).isEqualTo(2);   // the invariant is broken
+            assertThat(statusCodes(results)).containsExactly(200, 409);
+            assertThat(loserCode(results)).isEqualTo("INVALID_STATE");
+            assertThat(countRequests(listing, "APPROVED")).isEqualTo(1);
+            assertThat(countRequests(listing, "PENDING")).isZero();
+            assertThat(donationStatus(listing)).isEqualTo("RESERVED");
         } finally {
             TestDb.clean(jdbc);
             TestDb.restoreApprovalIndex(jdbc);
         }
+    }
+
+    /** A double click: the same request approved twice at once. */
+    @Test
+    void approval_sameRequestTwiceAtOnce_oneWins() throws Exception {
+        long listing = createListing();
+        long a = requestFor(receiverA, listing);
+
+        List<MvcResult> results = approveBothAtOnce(a, a);
+
+        assertThat(statusCodes(results)).containsExactly(200, 409);
+        assertThat(countRequests(listing, "APPROVED")).isEqualTo(1);
+        assertThat(donationStatus(listing)).isEqualTo("RESERVED");
+    }
+
+    /**
+     * The donor cancels the listing AFTER an approval has passed its early checks and BEFORE it writes.
+     * The approval must not bring a cancelled listing back to life: it is turned away and nothing is approved.
+     * The order of events is forced with two latches, so the test does not depend on timing.
+     */
+    @Test
+    void approval_whenTheListingIsCancelledBetweenCheckAndWrite_isTurnedAway() throws Exception {
+        long listing = createListing();
+        long a = requestFor(receiverA, listing);
+
+        CountDownLatch reachedTheHook = new CountDownLatch(1);
+        CountDownLatch letItContinue = new CountDownLatch(1);
+        hook.install(() -> {
+            reachedTheHook.countDown();
+            try {
+                if (!letItContinue.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("The approval was never released");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        });
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<MvcResult> approval = pool.submit(() -> approve(donor, a).andReturn());
+            assertThat(reachedTheHook.await(10, TimeUnit.SECONDS)).isTrue();
+
+            mvc.perform(patch("/api/donations/" + listing + "/cancel").with(donor)).andExpect(status().isOk());
+            letItContinue.countDown();
+
+            MvcResult result = approval.get(30, TimeUnit.SECONDS);
+            assertThat(result.getResponse().getStatus()).isEqualTo(409);
+        } finally {
+            letItContinue.countDown();
+            pool.shutdownNow();
+            hook.reset();
+        }
+
+        assertThat(donationStatus(listing)).isEqualTo("CANCELLED");
+        assertThat(requestStatus(a)).isEqualTo("REJECTED");
+        assertThat(countRequests(listing, "APPROVED")).isZero();
+    }
+
+    private static String loserCode(List<MvcResult> results) throws Exception {
+        MvcResult loser = results.stream().filter(r -> r.getResponse().getStatus() == 409).findFirst().orElseThrow();
+        return JsonPath.read(loser.getResponse().getContentAsString(), "$.code");
     }
 }

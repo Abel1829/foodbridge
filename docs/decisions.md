@@ -50,6 +50,10 @@
 | 46 | 2026-12-21 | One test drops the index `one_approval_per_donation` in the test database, runs the race, truncates the data and recreates the index in a `finally` block. | It shows what the application code does without the database backstop. The test database holds no data worth keeping. | The test is replaced by one that does not touch the schema. |
 | 47 | 2026-12-21 | Approving a request sets the listing to RESERVED, the request to APPROVED and every other PENDING request of the listing to REJECTED, in one transaction. | This is the invariant: RESERVED if and only if exactly one request is APPROVED and none is PENDING. | - |
 | 48 | 2026-12-21 | A donor sees each request's receiver name and message, not contact details. A receiver sees the pickup address only when the request is APPROVED. | Personal data is released only when it is needed. | Receivers and donors need to contact each other before pickup. |
+| 49 | 2026-12-21 | The approval's atomic step is one conditional UPDATE on the listing: set RESERVED only if it is still AVAILABLE, belongs to the donor and its deadline has not passed. The number of rows changed (1 or 0) says who won. A loser gets 409 INVALID_STATE. | Compare-and-set. After a competing transaction commits, PostgreSQL READ COMMITTED checks the WHERE part again and finds the status changed. | The system runs on more than one database, or uses a stricter isolation level. |
+| 50 | 2026-12-21 | After winning, the request is set from PENDING to APPROVED by a second conditional UPDATE. If it changes no row, an exception rolls back the whole transaction, including the change to the listing. | No half-done approval can be left behind. | - |
+| 51 | 2026-12-21 | The reads at the start of an approval stay, but only for early exit and clear messages. Correctness does not depend on them. | Version 6 showed that a read followed by a write is not enough. | - |
+| 52 | 2026-12-21 | The unsafe `forceStatus` methods and the two Version 6 tests that recorded the defect are removed. The index `one_approval_per_donation` stays as a second line of defence. | The Version 6 pull request and its saved test run keep the evidence of the defect. | - |
 
 ## Known risks (not decisions)
 
@@ -69,6 +73,8 @@
 - Cancelling someone else's listing answers 403, which confirms that the listing exists. Accepted because available listings are visible anyway.
 - The two-cancels-at-once test checks the final outcome (one 200, one 409). It cannot prove that the requests overlapped inside the database. The test `compareAndSet_firstCallWins_secondCallChangesNothing` shows the mechanism directly.
 - The first run succeeded only on one machine. Reproducibility is unproven until the Version 9 clean-clone test.
-- Approval is naive until Version 7: with the database index in place two simultaneous approvals leave valid data, but the loser gets the generic CONFLICT answer, and without the index both would be approved (shown by a test).
-- The race tests force the overlap with a hook. They show the outcome for that interleaving, not for every possible one.
+- The race tests force the overlap with a hook. They show the outcome for those interleavings, not for every possible one.
+- The guarantee holds for one application instance and one PostgreSQL database at READ COMMITTED. It was not tested with several instances, a database replica, or another isolation level.
+- Approving is not safe to retry: if the answer is lost after a success, the donor's retry gets 409 because the request is already APPROVED.
+- The donor chooses the receiver; there is no rule for fairness. A donor cannot reject one request without approving another, and a receiver cannot withdraw a request yet.
 - The receiver's pickup address is shown to an approved receiver, but there is still no way to contact the donor or confirm a pickup.

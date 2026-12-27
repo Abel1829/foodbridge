@@ -24,9 +24,12 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Approving a request: the donor picks exactly one request for a listing.
  *
- * VERSION 6: THIS IMPLEMENTATION IS DELIBERATELY NAIVE. It reads the state, decides, and then writes without
- * checking again (check-then-act). Two approvals that arrive together can both pass the check. The tests in
- * ApprovalIntegrationTest show what that does. Version 7 replaces the writes with one compare-and-set statement.
+ * VERSION 7: the decision is made by ONE conditional UPDATE on the listing (compare-and-set).
+ * The reads at the top only give early, clear error messages. Correctness does not depend on them:
+ * if two approvals pass the reads together, the database lets exactly one of them change the listing.
+ *
+ * Invariant: a listing is RESERVED if and only if exactly one request is APPROVED and no other request is
+ * APPROVED or PENDING. All three writes happen in one transaction, so a failure leaves nothing half done.
  */
 @Service
 public class ApprovalService {
@@ -58,7 +61,7 @@ public class ApprovalService {
             throw new ForbiddenOperationException("You can only approve requests for your own listings.");
         }
 
-        // ---- THE CHECK (a read) ----
+        // ---- early exit (reads): gives clear messages, is NOT what keeps the data correct ----
         Instant now = Instant.now();
         if (request.getStatus() != RequestStatus.PENDING) {
             throw new ConflictException("Only a PENDING request can be approved.");
@@ -67,12 +70,22 @@ public class ApprovalService {
             throw new ConflictException("This listing is no longer available.");
         }
 
-        hook.afterCheck();   // tests make two approvals meet here; does nothing in production
+        hook.afterCheck();   // tests make approvals meet here; does nothing in production
 
-        // ---- THE ACT (writes that do not check the old state again) ----
+        // ---- ATOMIC BOUNDARY: one statement decides the winner ----
         Long donationId = donation.getId();
-        donations.forceStatus(donationId, DonationStatus.RESERVED, now);
-        requests.forceStatus(requestId, RequestStatus.APPROVED, now);
+        int reserved = donations.reserveIfAvailable(donationId, donor.getId(),
+                DonationStatus.AVAILABLE, DonationStatus.RESERVED, now);
+        if (reserved == 0) {
+            throw new ConflictException("This listing is no longer available.");
+        }
+
+        // ---- the rest happens only for the winner, in the same transaction ----
+        int approved = requests.transitionIfStatus(requestId, RequestStatus.PENDING, RequestStatus.APPROVED, now);
+        if (approved == 0) {
+            // The request changed after the early check. Throwing rolls back the change to the listing too.
+            throw new ConflictException("Only a PENDING request can be approved.");
+        }
         int rejected = requests.moveAllForDonation(donationId, RequestStatus.PENDING, RequestStatus.REJECTED, now);
         log.info("Request approved id={} donationId={} donorId={} rejectedOthers={}",
                 requestId, donationId, donor.getId(), rejected);

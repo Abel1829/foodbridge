@@ -9,5 +9,5 @@ public record DonorRequestResponse(
         String receiverName,
         String message,
         RequestStatus status,
-        Instant requestedAt){
+        Instant requestedAt) {
 }

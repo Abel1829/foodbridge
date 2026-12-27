@@ -17,5 +17,5 @@ public record RequestResponse(
         String message,
         Instant requestedAt,
         Instant updatedAt,
-        String pickupAddress){
+        String pickupAddress) {
 }

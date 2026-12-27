@@ -33,12 +33,16 @@ public interface DonationRequestRepository extends JpaRepository<DonationRequest
                            @Param("to") RequestStatus to,
                            @Param("now") Instant now);
 
-    /**
-     * VERSION 6 ONLY, replaced in Version 7. Sets the status WITHOUT checking the old one.
-     * Used by the deliberately naive approval.
-     */
+    /** Compare-and-set on one request: changes the status only if it still has the expected status. */
     @Transactional
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update DonationRequest r set r.status = :to, r.updatedAt = :now where r.id = :id")
-    int forceStatus(@Param("id") Long id, @Param("to") RequestStatus to, @Param("now") Instant now);
+    @Query("""
+            update DonationRequest r
+               set r.status = :to, r.updatedAt = :now
+             where r.id = :id and r.status = :from
+            """)
+    int transitionIfStatus(@Param("id") Long id,
+                           @Param("from") RequestStatus from,
+                           @Param("to") RequestStatus to,
+                           @Param("now") Instant now);
 }
