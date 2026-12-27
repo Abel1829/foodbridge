@@ -1,0 +1,6 @@
+﻿Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 26.21 s -- in com.foodbridge.ApprovalIntegrationTest
+Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.618 s -- in com.foodbridge.AuthIntegrationTest
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.595 s -- in com.foodbridge.BrowseIntegrationTest
+Tests run: 19, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.000 s -- in com.foodbridge.DonationIntegrationTest
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in com.foodbridge.FoodBridgeApplicationTests
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.829 s -- in com.foodbridge.RequestIntegrationTest
