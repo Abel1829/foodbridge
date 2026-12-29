@@ -4,14 +4,14 @@
 |---|------|----------|-----|-----------|
 | 1 | 2026-12-13 | Scope cut to one increment: donate, request, approve. | The course grades evidence, not features; 10-day limit. | Time remains after Version 9. |
 | 2 | 2026-12-13 | Compare-and-set `UPDATE ... WHERE status='AVAILABLE'` is the atomic boundary, with a partial unique index as backstop. | Matches the lecture pattern; simple to defend; PostgreSQL READ COMMITTED re-checks the WHERE after waiting for the other transaction. | The concurrency test fails. |
-| 3 | 2026-12-13 | Flyway owns the schema; Hibernate `ddl-auto: validate`. | Constraints are part of the evidence and must be versioned and repeatable. See `docs/flyway.md`. | Never in this project. |
+| 3 | 2026-12-13 | Flyway owns the schema; Hibernate `ddl-auto: validate`. | Constraints are part of the evidence and must be versioned and repeatable. See `flyway.md`. | Never in this project. |
 | 4 | 2026-12-13 | RabbitMQ and the email worker are deferred. | Not needed for the claim. | Checkpoint D (architecture change). |
 | 5 | 2026-12-13 | PostgreSQL uses host port 5435. | 5432 and 5434 are used by other local projects (checked with `netstat` and `docker ps`). | The other projects move. |
 | 6 | 2026-12-13 | Backend uses port 8084. | 8080 is used by Apache `httpd.exe` (checked with `netstat` and `tasklist`). | Apache is stopped or moved. |
 | 7 | 2026-12-13 | The database password lives in an untracked `.env`; `.env.example` holds a placeholder. IntelliJ loads `.env` in the run configuration. | A password in Git history is hard to remove, and the DB port is reachable on the local network. | Secrets manager when deployed. |
 | 8 | 2026-12-13 | No Maven wrapper committed; IntelliJ's bundled Maven is used. | Single developer on one IDE. | Another person must run the project, or CI is added (Checkpoint E). |
 | 9 | 2026-12-13 | Spring Boot 3.5.0 chosen from memory, not verified against start.spring.io. | It started and ran correctly. | A dependency warning or CVE appears. |
-| 10 | 2026-12-13 | Partial unique index `one_approval_per_donation` on `donation_requests (donation_id) WHERE status IN ('APPROVED','COMPLETED')`. | Database-level backstop for the central rule. Verified by the test `second-approval-refused` in `docs/evidence/schema-constraints/checks-output.txt`. | The concurrency test shows the application guard is enough and the index causes problems. |
+| 10 | 2026-12-13 | Partial unique index `one_approval_per_donation` on `donation_requests (donation_id) WHERE status IN ('APPROVED','COMPLETED')`. | Database-level backstop for the central rule. Verified by the test `second-approval-refused` in `evidence/schema-constraints/checks-output.txt`. | The concurrency test shows the application guard is enough and the index causes problems. |
 | 11 | 2026-12-13 | `EXPIRED` is not a stored donation status; expiry is decided at read time (`available_until > now()`). | No background job; correct whenever it is read. | A report needs historical expired listings. |
 | 12 | 2026-12-13 | A request is for the whole listing; there is no `requested_quantity`. | Partial quantities add a second competing rule unrelated to the claim. | Donors need to split large donations. |
 | 13 | 2026-12-13 | Second index `one_live_request_per_receiver` on `(donation_id, receiver_id)` for live requests. | A receiver cannot hold two live requests for one donation. Verified by the test `receiver-cannot-request-twice`. | Re-requesting after rejection must be allowed while a request is still live. |
@@ -25,7 +25,7 @@
 | 21 | 2026-12-18 | Only DONOR and RECEIVER can register. ADMIN is not allowed by the database or the API. | The administrator role is outside the first version. | An administrator is added. |
 | 22 | 2026-12-18 | Role rules for the later donation and request routes are written now in `SecurityConfig` (URL rules). Owner checks stay in the services. | Role separation can be tested before the routes exist. | The route names change. |
 | 23 | 2026-12-18 | Tests use their own database `foodbridge_test` in the same PostgreSQL container, with settings read from `.env`. | Tests never touch development data. Testcontainers was not used because of possible incompatibility with the installed Docker version. | Tests run in CI, or Testcontainers is confirmed to work. |
-| 24 | 2026-12-18 | CSRF protection is switched off for now; the session cookie is `SameSite=Lax` and `HttpOnly`. | Avoids extra setup before there is a browser client. See D8 in `docs/03-decision-map.md`. | The React interface is connected (must be re-enabled before delivery). |
+| 24 | 2026-12-18 | CSRF protection is switched off for now; the session cookie is `SameSite=Lax` and `HttpOnly`. | Avoids extra setup before there is a browser client. See D8 in `03-decision-map.md`. | The React interface is connected (must be re-enabled before delivery). |
 | 25 | 2026-12-18 | There is no catch-all exception handler. | Unknown faults must stay visible instead of being hidden as a generic error. | - |
 | 26 | 2026-12-18 | An email with spaces around it is refused (400); the client must send it trimmed. The service lowercases emails. | Found by the first test run: validation runs before the service trims. | The interface must be forgiving about spaces. |
 | 27 | 2026-12-19 | Only an AVAILABLE listing can be cancelled. A RESERVED listing cannot be cancelled in the first version. | Cancelling a reservation is a second competing action that is outside the first increment. | Donors need to withdraw a reservation. |
@@ -54,6 +54,11 @@
 | 50 | 2026-12-21 | After winning, the request is set from PENDING to APPROVED by a second conditional UPDATE. If it changes no row, an exception rolls back the whole transaction, including the change to the listing. | No half-done approval can be left behind. | - |
 | 51 | 2026-12-21 | The reads at the start of an approval stay, but only for early exit and clear messages. Correctness does not depend on them. | Version 6 showed that a read followed by a write is not enough. | - |
 | 52 | 2026-12-21 | The unsafe `forceStatus` methods and the two Version 6 tests that recorded the defect are removed. The index `one_approval_per_donation` stays as a second line of defence. | The Version 6 pull request and its saved test run keep the evidence of the defect. | - |
+| 53 | 2026-12-22 | The web page is React 18 with Vite, written in plain JavaScript, with no router and no state library. The Vite dev server forwards `/api` to the backend on port 8084. | One address for page and API, so the session cookie works without CORS settings. Few dependencies to maintain. | The page grows beyond three screens. |
+| 54 | 2026-12-22 | The backend gets a read-only `GET /api/categories`, open to any logged-in user. | The new-listing form and the browse filter need the category ids. | - |
+| 55 | 2026-12-22 | The page decides what to show from the user's role, but every rule is still enforced by the backend. A hidden button is a convenience, not protection. | The backend is the only place that can be trusted. | - |
+| 56 | 2026-12-22 | The page shows the API's error message and the message of each wrong field as they are. | One error shape for the whole API (decision 27), so one small component serves every form. | - |
+| 57 | 2026-12-22 | The page has no automated tests in this version. It is checked by `npm run build` and by a written manual run with two kinds of users (docs/ui-manual-test.md). | Manual evidence is honest about how much was checked. Browser tests would be a project of their own. | The page grows, or a UI bug reaches a demo. |
 
 ## Known risks (not decisions)
 
@@ -78,3 +83,6 @@
 - Approving is not safe to retry: if the answer is lost after a success, the donor's retry gets 409 because the request is already APPROVED.
 - The donor chooses the receiver; there is no rule for fairness. A donor cannot reject one request without approving another, and a receiver cannot withdraw a request yet.
 - The receiver's pickup address is shown to an approved receiver, but there is still no way to contact the donor or confirm a pickup.
+- The web page was checked by hand only, in one browser, on a wide screen. Phones, screen readers and other browsers were not checked.
+- The page runs on the development server only. The backend does not serve it yet (Version 9).
+- When the 30-minute session ends, the next action returns the user to the login screen without saving what was typed.
