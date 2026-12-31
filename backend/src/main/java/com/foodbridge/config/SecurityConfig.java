@@ -15,25 +15,31 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 @Configuration
 @EnableWebSecurity
-public class SecurityConfig{
+public class SecurityConfig {
 
     @Bean
-    public PasswordEncoder passwordEncoder(){
+    public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
     @Bean
-    public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception{
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
         return configuration.getAuthenticationManager();
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception{
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
+            // KNOWN RISK (docs/decisions.md): CSRF protection is still switched off.
+            // Mitigation: the session cookie is SameSite=Lax and the page and the API share one address.
+            // Switching it on needs token handling in the web page and in every test.
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                // The web page itself (built into the application): open to everyone. The data stays behind the rules below.
+                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/favicon.ico", "/assets/**").permitAll()
+                // Role rules for routes that arrive in the next days. Owner checks stay in the services.
                 .requestMatchers(HttpMethod.POST, "/api/donations").hasRole("DONOR")
                 .requestMatchers(HttpMethod.GET, "/api/donations/mine").hasRole("DONOR")
                 .requestMatchers(HttpMethod.PATCH, "/api/donations/*/cancel").hasRole("DONOR")

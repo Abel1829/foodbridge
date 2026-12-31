@@ -1,0 +1,12 @@
+# Keep secrets and build leftovers out of the image build.
+.git
+.gitignore
+.env
+.idea
+.vscode
+**/node_modules
+**/dist
+**/target
+../../../Downloads/foodbridge-version9/docs
+scripts
+*.log

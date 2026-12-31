@@ -2,11 +2,12 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5435/${POSTGRES_DB:foodbridge_db}
     username: ${POSTGRES_USER:foodbridge_user}
-    password: ${POSTGRES_PASSWORD:change_me_locally}
+    # No default on purpose: the application refuses to start without POSTGRES_PASSWORD.
+    password: ${POSTGRES_PASSWORD}
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: validate   # schema is owned by Flyway, never by Hibernate.
+      ddl-auto: validate   # schema is owned by Flyway, never by Hibernate
   flyway:
     enabled: true
 
