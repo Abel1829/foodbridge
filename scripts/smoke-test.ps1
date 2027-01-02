@@ -13,24 +13,69 @@ function New-Session { New-Object Microsoft.PowerShell.Commands.WebRequestSessio
 
 function Call {
     param([string]$Method, [string]$Path, $Session, $Body = $null)
-    $params = @{ Uri = "$BaseUrl$Path"; Method = $Method; WebSession = $Session; UseBasicParsing = $true }
+
+    $params = @{
+        Uri = "$BaseUrl$Path"
+        Method = $Method
+        WebSession = $Session
+        UseBasicParsing = $true
+    }
+
     if ($null -ne $Body) {
         $params.Body = ($Body | ConvertTo-Json -Depth 5)
         $params.ContentType = "application/json"
     }
+
     try {
         $r = Invoke-WebRequest @params
+        $content = [string]$r.Content
+
         $json = $null
-        if ($r.Content) { try { $json = $r.Content | ConvertFrom-Json } catch { $json = $null } }
-        return [pscustomobject]@{ Status = [int]$r.StatusCode; Json = $json; Text = [string]$r.Content }
-    } catch {
+
+        if (-not [string]::IsNullOrWhiteSpace($content)) {
+            try {
+                $json = $content | ConvertFrom-Json
+            }
+            catch {
+                $json = $null
+            }
+        }
+
+        return [pscustomobject]@{
+            Status = [int]$r.StatusCode
+            Json = $json
+            Text = $content
+        }
+    }
+    catch {
         $status = 0
-        if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
+
+        if ($_.Exception.Response) {
+            $status = [int]$_.Exception.Response.StatusCode
+        }
+
         $text = ""
-        if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $text = [string]$_.ErrorDetails.Message }
+
+        if ($_.ErrorDetails -and $_.ErrorDetails.Message) {
+            $text = [string]$_.ErrorDetails.Message
+        }
+
         $json = $null
-        if ($text) { try { $json = $text | ConvertFrom-Json } catch { $json = $null } }
-        return [pscustomobject]@{ Status = $status; Json = $json; Text = $text }
+
+        if ($text) {
+            try {
+                $json = $text | ConvertFrom-Json
+            }
+            catch {
+                $json = $null
+            }
+        }
+
+        return [pscustomobject]@{
+            Status = $status
+            Json = $json
+            Text = $text
+        }
     }
 }
 
@@ -55,8 +100,12 @@ $r1 = New-Session
 $r2 = New-Session
 
 # --- the system is up and serves the page ---
-$health = Call "GET" "/actuator/health" $anon
-Check "health is UP" ($health.Status -eq 200 -and $health.Text -match "UP") "status $($health.Status)"
+try {
+    $health = Invoke-RestMethod -Uri "$BaseUrl/actuator/health" -Method GET
+    Check "health is UP" ($health.status -eq "UP") "status: $($health.status)"
+} catch {
+    Check "health is UP" $false $_.Exception.Message
+}
 $page = Call "GET" "/" $anon
 Check "web page is served without login" ($page.Status -eq 200 -and $page.Text -match 'id="root"') "status $($page.Status)"
 $denied = Call "GET" "/api/donations" $anon

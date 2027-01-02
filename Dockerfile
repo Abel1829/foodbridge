@@ -13,7 +13,7 @@ RUN npm run build
 FROM maven:3.9-eclipse-temurin-21 AS backend
 WORKDIR /build
 COPY backend/pom.xml ./
-COPY ../../../Downloads/foodbridge-version9/backend/src ./src
+COPY backend/src ./src
 COPY --from=frontend /build/frontend/dist/ ./src/main/resources/static/
 RUN mvn -B -q -DskipTests package
 

@@ -21,7 +21,9 @@ services:
 
   app:
     profiles: ["full"]
-    build: ../../../Downloads/foodbridge-version9
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: foodbridge-app
     restart: unless-stopped
     depends_on:
